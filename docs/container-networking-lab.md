@@ -179,12 +179,121 @@ rtt min/avg/max/mdev = 0.036/0.087/0.136/0.040 ms
 
 ---
 
+
+---
+
+## Step 6: Configure SSH Between Containers
+
+### Objective
+
+Establish an SSH connection from `cont1` to `cont2` using the custom
+Docker bridge network.
+
+### Install OpenSSH in cont2
+
+#### Command
+
+```bash
+docker exec cont2 apk add --no-cache openssh
+```
+
+### Generate SSH Host Keys
+
+#### Command
+
+```bash
+docker exec cont2 ssh-keygen -A
+```
+
+### Set Root Password
+
+#### Command
+
+```bash
+docker exec -it cont2 passwd
+```
+
+A temporary password was configured for the root user in `cont2`.
+
+### Configure SSH Server
+
+Root password authentication was enabled for this isolated lab.
+
+#### Configuration
+
+```text
+PermitRootLogin yes
+PasswordAuthentication yes
+```
+
+### Start SSH Server
+
+#### Command
+
+```bash
+docker exec cont2 /usr/sbin/sshd
+```
+
+### Install SSH Client in cont1
+
+#### Command
+
+```bash
+docker exec cont1 apk add --no-cache openssh-client
+```
+
+### Connect from cont1 to cont2
+
+#### Command
+
+```bash
+docker exec -it cont1 ssh root@cont2
+```
+
+### Initial Connection Output
+
+```text
+The authenticity of host 'cont2 (172.26.0.3)' can't be established.
+ED25519 key fingerprint is SHA256:oaSg8OchM6uOxldP3hRYNnfqaQKxbvQDkEUQoFpsdss.
+Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
+
+Warning: Permanently added 'cont2' (ED25519) to the list of known hosts.
+```
+
+The initial password authentication attempts failed because the SSH
+server configuration did not permit the attempted root login.
+
+### Final Result
+
+Successfully connected from `cont1` to `cont2` using SSH after configuring
+root password authentication and restarting the SSH server.
+
+## SSH Concepts Learned
+
+- SSH client and SSH server
+- `sshd` service
+- TCP communication using port 22
+- SSH host-key verification
+- Password authentication
+- SSH server configuration
+- Difference between ICMP ping and SSH
+- Container-to-container communication using Docker DNS
+
+## Security Note
+
+Root password authentication was enabled only for this isolated learning
+exercise. In production environments, avoid direct root login and prefer
+a dedicated user with SSH key-based authentication.
+
+
 ## Observations
 
 - Both containers were connected to the same user-defined bridge network.
 - Containers could communicate using their container names.
 - Docker's embedded DNS resolved the container names.
 - Ping tests succeeded with 0% packet loss.
+- SSH communication was successfully established from cont1 to cont2.
+- Both ICMP (ping) and TCP-based SSH communication were tested.
 
 ## Theory
 
@@ -200,4 +309,7 @@ does not necessarily mean that an application service is running.
 ## Conclusion
 
 Successfully created two Docker containers, connected them to a custom
-bridge network, and verified communication in both directions.
+bridge network, and verified bidirectional communication using ping.
+
+Also configured an SSH server in cont2 and established an SSH connection
+from cont1 using Docker's container-name DNS resolution.
