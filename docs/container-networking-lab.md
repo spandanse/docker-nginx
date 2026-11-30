@@ -536,3 +536,164 @@ created by the other container.
 The containers were recreated during the bind-mount exercise. The
 current containers have the required bind mounts and remain connected
 to `mynetwork`.
+
+
+
+## Docker Compose Lab
+
+### Objective
+
+Recreate the two-container networking and bind-mount lab using Docker Compose instead of manually creating containers and networks.
+
+This demonstrates how Compose defines and manages multiple containers from a single YAML configuration.
+
+### Project Files
+
+- `Dockerfile` — builds the Alpine-based image with networking and SSH tools
+- `compose.yaml` — defines the two services, their network, and bind mounts
+- `bind-mounts/vol1/` — host directory mounted into both containers
+- `bind-mounts/vol2/` — host directory mounted into both containers
+
+### Starting the Lab
+
+Build the image and start the containers:
+
+```bash
+docker compose up -d --build
+```
+
+Check the services:
+
+```bash
+docker compose ps
+```
+
+Compose created the following network:
+
+```text
+docker-nginx_mynetwork
+```
+
+The network uses the bridge driver.
+
+### Container Networking
+
+Test communication from `cont1` to `cont2`:
+
+```bash
+docker compose exec cont1 ping -c 4 cont2
+```
+
+Test communication from `cont2` to `cont1`:
+
+```bash
+docker compose exec cont2 ping -c 4 cont1
+```
+
+**Observed result:**
+
+- Both containers successfully pinged each other
+- Both tests reported 0% packet loss
+- Container names were resolved to IP addresses through Docker's internal DNS
+
+Inspect the network:
+
+```bash
+docker network inspect docker-nginx_mynetwork
+```
+
+Observed addresses during this test:
+
+| Component | Address |
+|---|---|
+| Network subnet | `172.28.0.0/16` |
+| Gateway | `172.28.0.1` |
+| cont1 | `172.28.0.2` |
+| cont2 | `172.28.0.3` |
+
+These IP addresses are dynamically assigned and may change when containers are recreated. Service names should be used instead of hardcoding container IPs.
+
+### SSH Between Containers
+
+Set a root password inside `cont2`:
+
+```bash
+docker compose exec -it cont2 passwd
+```
+
+Connect from `cont1`:
+
+```bash
+docker compose exec -it cont1 ssh root@cont2
+```
+
+The SSH connection succeeded using the service name `cont2`.
+
+This verifies application-level communication over SSH, in addition to the ICMP connectivity tested with ping.
+
+**Security note:** Root password authentication is enabled only for this learning lab. It is not a recommended production configuration.
+
+### Bind Mount Verification
+
+Create a file from `cont1`:
+
+```bash
+docker compose exec cont1 sh -c 'echo "Created by cont1 through Compose" > /data/vol1/from-cont1.txt'
+```
+
+Read it from `cont2`:
+
+```bash
+docker compose exec cont2 cat /data/vol1/from-cont1.txt
+```
+
+Create a file from `cont2`:
+
+```bash
+docker compose exec cont2 sh -c 'echo "Created by cont2 through Compose" > /data/vol2/from-cont2.txt'
+```
+
+Read it from `cont1`:
+
+```bash
+docker compose exec cont1 cat /data/vol2/from-cont2.txt
+```
+
+Verify the files on the host:
+
+```bash
+cat bind-mounts/vol1/from-cont1.txt
+cat bind-mounts/vol2/from-cont2.txt
+```
+
+**Observed result:**
+
+- Each container could read files created by the other
+- The files were visible in the corresponding host directories
+- The data is stored on the host, not only in the container writable layer
+
+### Important Concepts Learned
+
+1. Docker Compose defines services and their configuration in YAML.
+2. `docker compose up -d --build` builds images and starts services.
+3. Compose creates and manages a project network.
+4. Services on the same Compose network can communicate using service names.
+5. Bind mounts connect host directories to paths inside containers.
+6. Container recreation does not delete files stored in bind-mounted host directories.
+7. Ping verifies network reachability, while SSH verifies a service-level connection.
+
+### Stopping the Lab
+
+Stop and remove the Compose containers and network:
+
+```bash
+docker compose down
+```
+
+Bind-mounted host files are preserved.
+
+To start the lab again:
+
+```bash
+docker compose up -d
+```

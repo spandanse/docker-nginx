@@ -1,0 +1,22 @@
+services:
+  cont1:
+    build: .
+    container_name: cont1
+    networks:
+      - mynetwork
+    volumes:
+      - ./bind-mounts/vol1:/data/vol1
+      - ./bind-mounts/vol2:/data/vol2
+
+  cont2:
+    build: .
+    container_name: cont2
+    networks:
+      - mynetwork
+    volumes:
+      - ./bind-mounts/vol2:/data/vol2
+      - ./bind-mounts/vol1:/data/vol1
+
+networks:
+  mynetwork:
+    driver: bridge
