@@ -1,30 +1,44 @@
-````
-# Linux Networking and Firewall
+# 04 — Linux Networking and Firewall
 
-## 1. Network Interfaces
+## What Is Linux Networking?
+
+Linux networking allows a machine to communicate with:
+- Other devices on a local network
+- The internet
+- Docker containers
+- Other networks through a gateway
+
+Linux manages networking through interfaces, IP addresses, routing tables, and network namespaces.
+
+## Network Interfaces
 
 A network interface connects a machine to a network.
+
+Useful commands:
 
 ```bash
 ip -br addr
 ip link
-````
+```
 
-Key observations:
+Key interfaces observed on our host:
 
-- `lo`: Loopback interface used for local communication.
-- `wlp2s0`: Wi-Fi interface.
-- `enp1s0`: Ethernet interface.
-- `docker0` and `br-*`: Docker bridge interfaces.
-- `veth*`: Virtual interfaces connecting container network namespaces to bridges.
+| Interface | Purpose |
+|---|---|
+| `lo` | Loopback interface for local communication |
+| `wlp2s0` | Wi-Fi interface |
+| `enp1s0` | Ethernet interface |
+| `docker0` | Default Docker bridge |
+| `br-*` | Docker bridge interfaces |
+| `veth*` | Virtual interfaces connecting containers to bridges |
 
-## **2. IP Address and Subnet**
+## IP Address and Subnet
 
 An IP address identifies a device on a network.
 
-Example from the host:
+Example from our host:
 
-```
+```text
 192.168.13.149/24
 ```
 
@@ -35,100 +49,99 @@ Example from the host:
 
 Docker example:
 
-```
+```text
 172.24.0.0/16
 ```
 
 A `/16` network uses `255.255.0.0` as its subnet mask.
 
-## **3. Routing and Gateway**
+## Routing and Gateway
 
 A routing table determines where network traffic should go.
 
-```
+Useful commands:
+
+```bash
 ip route
-```
-
-Check the route to a destination:
-
-```
 ip route get 8.8.8.8
 ```
 
 Default gateway: The router used to reach destinations outside the local network.
 
-Host gateway observed:
+Our observed default gateway:
 
-```
+```text
 192.168.13.1
 ```
 
 Test gateway connectivity:
 
-```
+```bash
 ping -c 4 192.168.13.1
 ```
 
-## **4. ARP and Neighbour Table**
+## ARP and Neighbour Table
 
-ARP helps identify the MAC address associated with an IPv4 address on the local network.
+ARP (Address Resolution Protocol) helps identify the MAC address associated with an IPv4 address on the local network.
 
 View the neighbour table:
 
-```
+```bash
 ip neigh
 ```
 
-This displays discovered IP-to-MAC address mappings and their states.
+It displays discovered IP-to-MAC address mappings and their states.
 
-## **5. Docker Networking on the Host**
+## Docker Networking on the Host
 
 Docker creates virtual network interfaces and bridges to connect containers.
 
+Important components:
+
+| Component | Purpose |
+|---|---|
+| Bridge | Connects containers on the same Docker network |
+| veth pair | Connects a container's network namespace to a host-side bridge |
+| Network namespace | Provides isolated network interfaces and routing tables |
+
 Useful commands:
 
-```
+```bash
 docker network ls
 docker network inspect <network_name>
 ip -br addr
 ip route
 ```
 
-Important components:
-
-- **Bridge:** Connects containers on the same Docker network.
-- **veth pair:** Connects a container's network namespace to a host-side bridge.
-- **Network namespace:** Provides containers with isolated network interfaces and routing tables.
-
-## **6. Linux Firewall**
+## Linux Firewall
 
 A firewall controls which network traffic is allowed or blocked.
 
-### **UFW**
+### UFW
 
-UFW is a frontend for managing firewall rules.
+UFW (Uncomplicated Firewall) is a frontend for managing firewall rules.
 
 Check its status:
 
-```
+```bash
 sudo ufw status verbose
 ```
 
-Observed result:
+Our observed result:
 
-```
+```text
 Status: inactive
 ```
 
 This means UFW was inactive during inspection. It does not mean that no firewall rules exist.
 
-### **nftables**
+### nftables
 
 `nftables` is the Linux firewall framework.
 
 Inspect the ruleset:
 
-```
+```bash
 sudo nft list ruleset
 ```
 
@@ -142,22 +155,24 @@ Important Docker-related chains include:
 
 Avoid manually modifying Docker-managed firewall rules.
 
-## **7. How Docker Uses Firewall Rules**
+## How Docker Uses Firewall Rules
 
 Docker manages network traffic between the host and containers.
 
 Important concepts:
 
-- **DNAT:** Redirects incoming traffic to a container's IP address.
-- **Masquerading (SNAT):** Allows container traffic to communicate outside its Docker network using the host's address.
-- **Forwarding:** Allows traffic to pass between network interfaces.
-- **DOCKER-USER:** A chain intended for user-defined firewall rules that are evaluated before Docker's forwarding rules.
+| Term | Meaning |
+|---|---|
+| DNAT | Redirects incoming traffic to a container's IP address |
+| Masquerading (SNAT) | Allows container traffic to communicate outside its Docker network using the host's address |
+| Forwarding | Allows traffic to pass between network interfaces |
+| DOCKER-USER | Chain intended for user-defined firewall rules, evaluated before Docker's forwarding rules |
 
 Docker may create firewall rules even when UFW is inactive.
 
-## **8. Useful Troubleshooting Commands**
+## Useful Troubleshooting Commands
 
-```
+```bash
 ip -br addr
 ip route
 ip route get 8.8.8.8
@@ -170,7 +185,8 @@ sudo ufw status verbose
 sudo nft list ruleset
 ```
 
-**Safety note:** Do not flush firewall rules or modify Docker-managed chains while other Docker projects are running.
+## Important
 
-```
-```
+- UFW being inactive does not necessarily mean the system has no firewall rules.
+- Docker manages its own network and firewall rules.
+- Do not flush firewall rules or manually modify Docker-managed chains while other Docker projects are running.
