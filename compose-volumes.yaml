@@ -1,0 +1,10 @@
+services:
+  volume-app:
+    image: alpine
+    container_name: volume-compose-test
+    command: sleep infinity
+    volumes:
+      - compose-data:/data
+
+volumes:
+  compose-data:
